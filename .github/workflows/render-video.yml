@@ -91,6 +91,7 @@ jobs:
         continue-on-error: true
         env:
           GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
         run: |
           if [ -n "${GOOGLE_TOKEN_JSON:-}" ]; then
             python scripts/drive_upload.py
