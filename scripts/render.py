@@ -69,7 +69,19 @@ async def tts_line(text: str, voice: str, dest: Path) -> float:
     import edge_tts
 
     spoken = text.replace("\n", " ")
-    await edge_tts.Communicate(spoken, voice).save(str(dest))
+    last = None
+    for attempt in range(3):
+        try:
+            await edge_tts.Communicate(spoken, voice).save(str(dest))
+            if Path(dest).stat().st_size == 0:
+                raise RuntimeError("mp3 vazio")
+            break
+        except Exception as exc:
+            last = exc
+            print(f"[tts] tentativa {attempt + 1} falhou: {exc}", file=sys.stderr)
+            await asyncio.sleep(2 + attempt * 3)
+    else:
+        raise last if last else RuntimeError("tts falhou")
     dur = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
          "-of", "default=nw=1:nk=1", str(dest)],
