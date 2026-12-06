@@ -131,12 +131,13 @@ async def narrate(scenes, voice, work):
 
 
 def concat_audio(files, dest):
-    lst = dest.with_suffix(".txt")
-    lst.write_text("".join(f"file '{f}'\n" for f in files), encoding="utf-8")
+    lst = Path(dest).with_suffix(".txt").resolve()
+    lst.write_text("".join(f"file '{Path(f).resolve()}'
+" for f in files), encoding="utf-8")
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
          "-i", str(lst), "-ar", str(SR), "-ac", "1", "-af", "apad=pad_dur=0.25",
-         "-ac", "2", str(dest)],
+         "-ac", "2", str(Path(dest).resolve())],
         check=True,
     )
 
