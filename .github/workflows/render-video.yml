@@ -1,0 +1,109 @@
+name: Render Shopee Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      product_name:
+        description: "Nome do produto (usado no arquivo e na narracao)"
+        required: true
+        type: string
+      product_url:
+        description: "URL do produto na Shopee (opcional)"
+        required: false
+        type: string
+      script:
+        description: "Roteiro completo (uma cena por linha). Vazio = usa roteiro padrao."
+        required: false
+        type: string
+      voice:
+        description: "Voz Edge TTS"
+        required: false
+        default: "pt-BR-FranciscaNeural"
+        type: choice
+        options:
+          - pt-BR-FranciscaNeural
+          - pt-BR-AntonioNeural
+          - pt-BR-BrendaNeural
+          - pt-BR-DonatoNeural
+          - pt-BR-ElzaNeural
+          - pt-BR-FabioNeural
+          - pt-BR-GiovannaNeural
+          - pt-BR-HumbertoNeural
+          - pt-BR-JulioNeural
+          - pt-BR-LeilaNeural
+          - pt-BR-LeticiaNeural
+          - pt-BR-ManuelaNeural
+          - pt-BR-NicolauNeural
+          - pt-BR-ThalitaNeural
+          - pt-BR-YaraNeural
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PRODUCT_NAME: ${{ inputs.product_name || 'produto-teste' }}
+      PRODUCT_URL: ${{ inputs.product_url || '' }}
+      SCRIPT_INPUT: ${{ inputs.script || '' }}
+      VOICE: ${{ inputs.voice || 'pt-BR-FranciscaNeural' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fontconfig
+
+      - name: Install python deps
+        run: |
+          python -m pip install --quiet --upgrade pip
+          pip install --quiet edge-tts requests google-auth google-auth-oauthlib Pillow
+
+      - name: Fetch product image
+        if: env.PRODUCT_URL != ''
+        run: python scripts/fetch_image.py
+
+      - name: Build video
+        run: python scripts/render.py
+
+      - name: Upload artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ env.PRODUCT_NAME }}
+          path: out/*.mp4
+          retention-days: 2
+          if-no-files-found: error
+
+      - name: Upload para Google Drive
+        continue-on-error: true
+        env:
+          GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
+        run: |
+          if [ -n "${GOOGLE_TOKEN_JSON:-}" ]; then
+            python scripts/drive_upload.py
+          else
+            echo "GOOGLE_TOKEN_JSON nao configurado - pulando upload."
+          fi
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "## Resultado"
+            ls -la out/ || true
+            echo ""
+            echo "Artefato: video-${PRODUCT_NAME}"
+          } >> "$GITHUB_STEP_SUMMARY"
