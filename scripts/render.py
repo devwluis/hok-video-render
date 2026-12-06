@@ -32,9 +32,9 @@ FONT_CANDIDATES = [
 DEFAULT_SCRIPT = [
     "PARE de postar\nvideo sem IA",
     "Foto do produto,\nIA monta o video",
-    "Publique e marque como IA",
+    "Publique e\nmarque como IA",
     "Vincule o produto.\nSalve este video",
-    "\u2193 LINK NA DESCRICAO\nSegue para mais",
+    "\u2193 LINK NA\nDESCRICAO\nSegue para mais",
 ]
 
 
@@ -133,6 +133,29 @@ def visual_input(photo):
     if photo and photo.exists():
         return ["-loop", "1", "-i", str(photo)]
     return ["-f", "lavfi", "-i", f"color=c=0x0d0d12:s={W}x{H}:r={FPS}"]
+
+
+MAX_WIDTH_RATIO = 0.90
+FONTSIZE = 78
+
+
+def check_width(text, fontfile):
+    """Avisa se alguma linha ultrapassa 90% da largura (margem + contorno)."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return
+    font = ImageFont.truetype(fontfile, FONTSIZE)
+    draw = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    for line in text.split("\n"):
+        if not line:
+            continue
+        width = draw.textbbox((0, 0), line, font=font)[2] + 2 * 7
+        pct = width / W * 100
+        tag = "OK" if width <= MAX_WIDTH_RATIO * W else "LARGO"
+        print(f"[largura] {pct:5.1f}% {tag}  {line!r}")
+        if tag == "LARGO":
+            print(f"[largura] AVISO: {line!r} passa de 90%", file=sys.stderr)
 
 
 def build_ffmpeg(scenes, durs, audio, photo, dest):
